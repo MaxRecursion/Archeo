@@ -37,6 +37,8 @@ For a reproducible comparison, analyze `MaxRecursion/Archeo` on `main`, then com
 
 - Public GitHub repositories only. GitHub URLs must use `https://github.com/owner/repository`; `owner/repository` also works.
 - JavaScript (`.js`, `.jsx`) and TypeScript (`.ts`, `.tsx`) static syntax. Root `tsconfig.json` and `jsconfig.json` `baseUrl`/`paths` aliases are supported when their targets are in the analyzed source set.
+- An import written with a `.js` or `.jsx` ending resolves to the TypeScript file it stands for. As in TypeScript, that file wins over a real `.js` file with the same name.
+- Imports of stylesheets, images, fonts, media, JSON and text files are left off the map when the file is in the repository. A missing one is still reported as unresolved.
 - Vite, React, Vue, Svelte, Angular, Next.js, Remix, Express, and Fastify are detected only when named in a package manifest.
 - No runtime call graph, semantic TypeScript checking, package installation, source execution or private repository support. Laya judgments are optional, probabilistic and explicitly distinguished from deterministic graph evidence.
 - Large trees and files can produce a clearly marked partial result. The current centralized budgets are documented in [docs/SECURITY.md](docs/SECURITY.md).

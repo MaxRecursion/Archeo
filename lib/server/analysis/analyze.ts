@@ -10,6 +10,10 @@ import { GitHubClient, type GitHubTreeEntry } from '../github/client.js'
 const ANALYZER_VERSION = '0.1.0'
 const SOURCE_EXTENSIONS = ['.js', '.jsx', '.ts', '.tsx'] as const
 const RESOLUTION_EXTENSIONS = ['.d.ts', ...SOURCE_EXTENSIONS] as const
+/** Sources that a written `.js` or `.jsx` ending can stand for. TypeScript prefers each of these over a real file with the written name. */
+const TYPESCRIPT_SOURCES: Record<string, readonly string[]> = { '.js': ['.ts', '.tsx', '.d.ts'], '.jsx': ['.tsx', '.d.ts'] }
+/** Files that bundlers import but that hold no code. Code the analyzer cannot read, such as `.vue` or `.mjs`, is not listed, so it stays unresolved. */
+const ASSET_PATH = /\.(?:css|scss|sass|less|styl|stylus|pcss|postcss|svg|png|jpe?g|gif|webp|avif|ico|bmp|woff2?|ttf|otf|eot|mp3|mp4|m4a|mov|ogg|wav|webm|vtt|json|webmanifest|txt|md|pdf)$/i
 const RELEVANT_MANIFESTS = new Set(['package.json', 'tsconfig.json', 'jsconfig.json'])
 const SKIP_SEGMENTS = new Set(['.git', 'node_modules', 'dist', 'build', 'coverage', 'vendor', 'third_party', '.next', '.nuxt', '.output', 'out', 'target', '.yarn', '.pnpm-store'])
 const BUILTINS = new Set(builtinModules.flatMap((name) => [name, `node:${name}`]))
@@ -118,7 +122,8 @@ export async function analyzeRepository(identity: RepositoryIdentity, github = n
   const manifestData = parseManifests(manifestEntries, byPath)
   const packageManagers = detectPackageManagers(boundedEntries.map((entry) => entry.path), manifestData.packageManagers)
   const frameworks = detectFrameworks(manifestData.packages)
-  const graph = createGraph(identity.repository, parsedFiles, manifestData.tsConfigPaths, manifestData.tsConfigBase, manifestData.packages)
+  const repositoryPaths = new Set(tree.entries.filter((entry) => entry.type === 'blob').map((entry) => entry.path))
+  const graph = createGraph(identity.repository, parsedFiles, repositoryPaths, manifestData.tsConfigPaths, manifestData.tsConfigBase, manifestData.packages)
   assertBeforeDeadline(deadline)
   partial ||= graph.partial
   if (graph.partial && !warnings.includes('Some imports were left out because the map reached its size limit.')) warnings.push('Some imports were left out because the map reached its size limit.')
@@ -255,7 +260,7 @@ function parseManifests(entries: GitHubTreeEntry[], sourceMap: Map<string, strin
   return { packages, packageManagers, tsConfigPaths, tsConfigBase }
 }
 
-function createGraph(repositoryName: string, parsedFiles: ParsedFile[], aliases: Record<string, string[]>, aliasBase: string, declaredPackages: Set<string>): { nodes: AnalysisResultData['nodes']; edges: AnalysisResultData['edges']; partial: boolean } {
+function createGraph(repositoryName: string, parsedFiles: ParsedFile[], repositoryPaths: Set<string>, aliases: Record<string, string[]>, aliasBase: string, declaredPackages: Set<string>): { nodes: AnalysisResultData['nodes']; edges: AnalysisResultData['edges']; partial: boolean } {
   const nodes: AnalysisResultData['nodes'] = [{ id: 'project:root', type: 'project', label: repositoryName }]
   const nodeIds = new Set(['project:root'])
   const edges: PendingEdge[] = []
@@ -294,16 +299,25 @@ function createGraph(repositoryName: string, parsedFiles: ParsedFile[], aliases:
     }
     return results
   }
-  const resolveInternal = (from: string, specifier: string): string | undefined => {
+  const internalBases = (from: string, specifier: string): string[] => {
     const bases = specifier.startsWith('.') ? [path.posix.normalize(path.posix.join(path.posix.dirname(from), specifier))] : aliasCandidates(specifier).map((target) => path.posix.normalize(target))
+    return bases.filter((base) => base !== '..' && !base.startsWith('../') && !base.startsWith('/'))
+  }
+  const resolveInternal = (bases: string[]): string | undefined => {
     for (const base of bases) {
-      if (base === '..' || base.startsWith('../') || base.startsWith('/')) continue
-      const candidates = [base, ...RESOLUTION_EXTENSIONS.map((extension) => `${base}${extension}`), ...RESOLUTION_EXTENSIONS.map((extension) => `${base}/index${extension}`)]
+      const extension = path.posix.extname(base)
+      const stem = base.slice(0, base.length - extension.length)
+      const typescriptSources = (TYPESCRIPT_SOURCES[extension] ?? []).map((source) => `${stem}${source}`)
+      const candidates = [...typescriptSources, base, ...RESOLUTION_EXTENSIONS.map((extension) => `${base}${extension}`), ...RESOLUTION_EXTENSIONS.map((extension) => `${base}/index${extension}`)]
       const match = candidates.find((candidate) => filePaths.has(candidate))
       if (match) return match
     }
     return undefined
   }
+  const isRepositoryAsset = (bases: string[]): boolean => bases.some((base) => {
+    const filePath = base.replace(/\?.*$/, '')
+    return ASSET_PATH.test(filePath) && repositoryPaths.has(filePath)
+  })
   const packageImports = new Set<string>()
   const unresolvedImports = new Set<string>()
   const pendingImports: PendingEdge[] = []
@@ -313,9 +327,10 @@ function createGraph(repositoryName: string, parsedFiles: ParsedFile[], aliases:
       evidenceCount += 1
       const evidence = [{ path: file.entry.path, line: reference.line, specifier: reference.specifier, relation: reference.relation }]
       if (reference.specifier.startsWith('.') || aliasCandidates(reference.specifier).length > 0) {
-        const targetPath = resolveInternal(file.entry.path, reference.specifier)
+        const bases = internalBases(file.entry.path, reference.specifier)
+        const targetPath = resolveInternal(bases)
         if (targetPath) pendingImports.push({ source: `file:${file.entry.path}`, target: `file:${targetPath}`, type: 'imports', status: 'verified', evidence })
-        else {
+        else if (!isRepositoryAsset(bases)) {
           const label = reference.specifier
           unresolvedImports.add(label)
           pendingImports.push({ source: `file:${file.entry.path}`, target: `unresolved:${label}`, type: 'imports', status: 'unresolved', resolutionNote: 'No analyzed file matches this path.', evidence })

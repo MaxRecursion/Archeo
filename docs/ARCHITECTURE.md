@@ -27,7 +27,7 @@ The browser never supplies a fetch URL to the server. Server GitHub requests use
 
 ## Graph semantics
 
-Nodes represent project, directory/module, source file, and external package records. `contains` means a path is nested under a directory. `imports` edges record the source path, line, original module specifier, and whether the target was resolved. `references-package` edges identify an external package specifier. Static imports are evidence; the analyzer does not infer function calls or runtime execution.
+Nodes represent project, directory/module, source file, and external package records. `contains` means a path is nested under a directory. `imports` edges record the source path, line, original module specifier, and whether the target was resolved. An import of a non-code file that exists in the commit tree gets no edge, because it is neither a source dependency nor unresolved. `references-package` edges identify an external package specifier. Static imports are evidence; the analyzer does not infer function calls or runtime execution.
 
 The TypeScript compiler API is used only to parse source syntax and discover import/export declarations. Repository code is never loaded or executed. A language-adapter boundary keeps parser selection separate from graph normalization.
 

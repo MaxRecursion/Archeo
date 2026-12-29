@@ -72,7 +72,7 @@ function NodeRelations({ result, node, onSelect }: { result: AnalysisResultData;
     {notes.length > 0 && <ul className="details-warnings">{notes.map((note) => <li key={note}>{note}</li>)}</ul>}
     {exported.visible.length > 0 && <section className="details-section"><h3>Exports <span>{node.exports?.length}</span></h3><ul className="details-exports">{exported.visible.map((name) => <li key={name}><code>{name}</code></li>)}</ul>{exported.toggle}</section>}
     <RelationList title="Imported by" empty="No analyzed file imports this." relations={importers} node={node} onSelect={onSelect} />
-    {node.type !== 'package' && node.type !== 'unresolved' && <RelationList title="Imports" empty="Imports nothing." relations={imports} node={node} onSelect={onSelect} />}
+    {node.type !== 'package' && node.type !== 'unresolved' && <RelationList title="Imports" empty="Imports no code or packages." relations={imports} node={node} onSelect={onSelect} />}
   </>
 }
 
