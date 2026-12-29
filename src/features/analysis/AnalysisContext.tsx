@@ -2,25 +2,27 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import type { AnalysisResultData } from '@/lib/validation/schemas'
 
 interface AnalysisContextValue {
-  analysis: AnalysisResultData | null
-  setAnalysis: (value: AnalysisResultData | null) => void
-  selectedNodeId: string | null
-  setSelectedNodeId: (value: string | null) => void
-  selectedFilePath: string | null
-  selectFile: (path: string | null) => void
+  findAnalysis: (repository: string, branch: string) => AnalysisResultData | undefined
+  saveAnalysis: (result: AnalysisResultData) => void
+  clearAnalyses: () => void
 }
 const Context = createContext<AnalysisContextValue | null>(null)
 
+const keyOf = (repository: string, branch: string) => `${repository.toLowerCase()}@${branch}`
+
+export function repositoryName({ repository }: AnalysisResultData): string {
+  return `${repository.owner}/${repository.name}`
+}
+
+/** Holds finished analyses in page memory. The URL decides which one is shown. */
 export function AnalysisProvider({ children }: { children: ReactNode }) {
-  const [analysis, setAnalysis] = useState<AnalysisResultData | null>(null)
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
-  const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null)
-  const selectFile = useCallback((path: string | null) => {
-    setSelectedFilePath(path)
-    const file = analysis?.nodes.find((node) => node.type === 'file' && node.path === path)
-    setSelectedNodeId(file?.id ?? null)
-  }, [analysis])
-  const value = useMemo(() => ({ analysis, setAnalysis, selectedNodeId, setSelectedNodeId, selectedFilePath, selectFile }), [analysis, selectFile, selectedNodeId, selectedFilePath])
+  const [analyses, setAnalyses] = useState<Record<string, AnalysisResultData>>({})
+  const findAnalysis = useCallback((repository: string, branch: string) => analyses[keyOf(repository, branch)], [analyses])
+  const saveAnalysis = useCallback((result: AnalysisResultData) => {
+    setAnalyses((current) => ({ ...current, [keyOf(repositoryName(result), result.requestedBranch)]: result }))
+  }, [])
+  const clearAnalyses = useCallback(() => setAnalyses({}), [])
+  const value = useMemo(() => ({ findAnalysis, saveAnalysis, clearAnalyses }), [findAnalysis, saveAnalysis, clearAnalyses])
   return <Context.Provider value={value}>{children}</Context.Provider>
 }
 

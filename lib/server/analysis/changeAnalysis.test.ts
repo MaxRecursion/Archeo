@@ -24,7 +24,8 @@ describe('bounded change metadata', () => {
     const facts = normalize(Array.from({ length: 300 }, (_, i) => row(`src/file${i}.ts`)), 'diverged')
     expect(facts.files).toHaveLength(MAX_CHANGED_FILES)
     expect(facts.partial).toBe(true)
-    expect(facts.warnings.join(' ')).toContain('lower bound')
+    expect(facts.warnings.join(' ')).toContain('at most 300 changed files')
+    expect(facts.warnings.join(' ')).toContain('240 changed files are not listed')
   })
   it('preserves previous sensitive path signals on rename', () => {
     const facts = normalize([{ ...row('src/util.ts'), status: 'renamed', previous_filename: 'src/auth.ts' }])

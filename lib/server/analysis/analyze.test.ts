@@ -52,7 +52,7 @@ describe('analyzeRepository', () => {
     expect(result.counts.discoveredFiles).toBe(2)
     expect(result.counts.analyzedFiles).toBe(1)
     expect(result.counts.skippedFiles).toBe(1)
-    expect(result.warnings.join(' ')).toContain('exceeded the per-file or total byte budget')
+    expect(result.warnings.join(' ')).toContain('skipped because of the size limits')
   })
 
   it('uses tsconfig path aliases to resolve imports without inventing matches', async () => {
@@ -76,7 +76,7 @@ describe('analyzeRepository', () => {
     ], { [BLOB_MAIN]: `import mystery from 'mystery-lib'`, [BLOB_MANIFEST]: JSON.stringify({ dependencies: {} }) })
     const result = await analyzeRepository({ owner: 'acme', repository: 'demo', branch: 'main' })
     expect(result.nodes.some((node) => node.id === 'package:npm:mystery-lib')).toBe(false)
-    expect(result.edges.some((edge) => edge.status === 'unresolved' && edge.resolutionNote?.includes('declares this bare module'))).toBe(true)
+    expect(result.edges.some((edge) => edge.status === 'unresolved' && edge.resolutionNote?.includes('No package.json declares this package'))).toBe(true)
   })
 })
 

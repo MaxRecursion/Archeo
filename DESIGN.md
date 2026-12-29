@@ -4,36 +4,49 @@ Adapted from the [Miro DESIGN.md reference](https://designmd.me/s/miro-sov3x) su
 
 ## Palette
 
-| Role | Value | Use |
-| --- | --- | --- |
-| Canvas | `#FBFAF7` | Page and graph backgrounds |
-| Surface | `#FFFFFF` | Forms, toolbars, explorer and inspector |
-| Ink | `#1C1C1E` | Headings and body text |
-| Primary | `#0000EE` | Main actions, links, selection and focus |
-| Accent | `#FDE050` | Brand mark, headline highlight and sticky note |
-| Muted | `#555A6A` | Secondary labels and supporting text |
-| Border | `#E0DFD9` | Quiet panel and control boundaries |
+Every colour is a token in `src/styles/globals.css`. Dark mode changes the values and nothing else. The map and its SVG export share `src/lib/graph/palette.ts`.
 
-Graph categories use blue for projects, lavender for modules, green for source files, yellow for packages, and orange for unresolved imports. Every category also has a written label and icon. Status and selection must remain understandable without color.
+| Role | Light value | Use |
+| --- | --- | --- |
+| Canvas | `#FBFAF7` | Page and map backgrounds |
+| Surface | `#FFFFFF` | Header, side panels, fields |
+| Ink | `#1C1C1E` | Headings and body text |
+| Primary | `#0000EE` | The main action, links, selection and focus |
+| Accent | `#FDE050` | Brand mark and headline highlight |
+| Muted | `#555A6A` | Labels and supporting text |
+| Border | `#DDDCD5` | Panel boundaries |
+| Control border | `#8F8D86` | Fields and secondary buttons |
+| Warning, negative | `#785A04`, `#A32731` | Incomplete results and errors |
+
+On the map, lavender is a folder, green a file, yellow a package and orange an unresolved import. Each also has its own icon and a written label. Blue only ever means selected.
 
 ## Typography
 
-The reference uses proprietary Apris and Roobert families. Archeo uses the already bundled Space Grotesk for display text and Inter for controls and prose, with JetBrains Mono for paths, commits and source. Fonts are served locally.
+Space Grotesk is for the home headline and the wordmark. Inter is for everything else. JetBrains Mono is only for code, file paths in tables and commit IDs. The bundled files register the families as `Inter Variable`, `Space Grotesk Variable` and `JetBrains Mono Variable`, so stylesheets must use those names.
 
-Display headings have a confident, regular weight and generous breathing room. Body copy uses a 1.5–1.7 line height. Workspace text is larger than the previous interface; metadata is secondary without becoming illegible. Form fields on phones use at least 16px text.
+There are five interface sizes: 12, 13, 14, 16 and 20px. The home headline is the only larger one. Fields on phones use 16px so the page does not zoom. Columns of numbers use tabular figures.
 
 ## Shape and spacing
 
-Use the reference's 4, 8, 12, 16, 20, 24, 32 and 48px spacing scale. Inputs and buttons use an 8px radius. Large content sections are open rather than enclosed in decorative cards. The graph board and form use restrained borders and small shadows to separate layers. Avoid glossy gradients and dark surface treatments.
+Use 4, 8, 12, 16, 24, 32, 48 and 64px. Controls are 40px high in forms and 32px in the workspace. Radius is 8px, or 6px for rows inside a panel. Separate areas with space or one line. Do not add cards, shadows, gradients or coloured side borders.
 
-## Interaction and layout
+## Writing
 
-The landing page pairs an actionable repository form with a clearly labeled illustrative whiteboard. Its example graph is visual context, not analyzed repository data. A short three-step section explains the real workflow.
+- Use one name for each thing: repository, branch, commit, folder, file, package, unresolved import, change impact.
+- Say it once on a page. Leave out anything a person can work without.
+- Write messages for someone who has not read the code. Say what happened and what to do next.
+- Badges mark exceptions, such as a simulated assessment.
 
-The workspace retains repository context, file explorer, dependency map and inspector. Desktop panels sit alongside the canvas; tablet toolbars wrap; phone panels stack. Source previews, exported SVGs, analysis notes and change-impact controls follow the same light palette.
+## Layout
 
-Keep visible keyboard focus, native form labels, explicit loading/error states, reduced-motion support, and sufficient contrast. Do not change repository analysis or the evidence model to achieve a visual effect.
+The home page has one job: enter a repository. The example map beside the form is drawn by the same layout and SVG code as the real one, from this repository's own folders. It is hidden on phones, where its labels would be too small.
+
+The workspace has two views. **Map** shows files, the import map and details side by side. **Change impact** compares two versions. The map opens at a readable size, with importers on the left. On small screens the panels stack and the file list starts closed.
+
+The repository, branch, view, filters, selection and comparison are in the URL, so a refresh or a shared link restores them. Access tokens never are.
+
+Lists show the first items and a "Show all" button with the total. Loading keeps the workspace frame in place. Keep visible focus, native labels, keyboard access to the map and file list, reduced motion and at least 4.5:1 text contrast.
 
 ## Color modes
 
-The header toggle switches between light and dark palettes on every page. First visits follow the device color scheme; explicit choices persist in local storage and synchronize between tabs. The initial theme is applied before the app loads. Dark mode uses charcoal surfaces, lavender actions and the same yellow accents, with matching source highlighting, graph controls and SVG exports.
+The header button switches between light and dark on every page. A first visit follows the device. An explicit choice is saved and shared between tabs, and is applied before the app loads.

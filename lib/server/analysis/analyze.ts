@@ -20,6 +20,8 @@ const FRAMEWORK_NAMES: Record<string, string> = {
 
 interface ParsedFile { entry: GitHubTreeEntry; source: string; language: 'JavaScript' | 'TypeScript'; imports: ImportReference[]; exports: string[]; malformed: boolean }
 interface ImportReference { specifier: string; line: number; relation: 'static-import' | 're-export' | 'dynamic-import' | 'commonjs-require' }
+const filesWere = (count: number) => `${count} ${count === 1 ? 'file was' : 'files were'}`
+
 interface PendingEdge { source: string; target: string; type: 'contains' | 'imports' | 'references-package'; status?: 'verified' | 'unresolved'; resolutionNote?: string; evidence: Array<{ path: string; line: number; specifier: string; relation: ImportReference['relation'] }> }
 interface LanguageAdapter { languageFor(filePath: string): 'JavaScript' | 'TypeScript' | undefined; parse(filePath: string, source: string, language: 'JavaScript' | 'TypeScript'): ReturnType<typeof parseSource> }
 
@@ -42,12 +44,12 @@ export async function analyzeRepository(identity: RepositoryIdentity, github = n
   const candidateEntries = boundedEntries.filter(isCandidate)
   const sourceEntries = candidateEntries.filter(isSource)
   const manifestEntries = candidateEntries.filter(isManifest)
-  if (validEntries.length === 0) throw new SafeError('UNSUPPORTED_REPOSITORY', 'This repository is empty or has no files the analyzer can inspect.', 422)
-  if (sourceEntries.length === 0) throw new SafeError('UNSUPPORTED_REPOSITORY', 'No JavaScript or TypeScript source files were found in the supported repository paths.', 422)
+  if (validEntries.length === 0) throw new SafeError('UNSUPPORTED_REPOSITORY', 'This repository is empty or has no files that can be analyzed.', 422)
+  if (sourceEntries.length === 0) throw new SafeError('UNSUPPORTED_REPOSITORY', 'This repository has no JavaScript or TypeScript source files to analyze.', 422)
   const warnings: string[] = []
   let partial = tree.truncated || validEntries.length > BUDGETS.maxTreeEntries
-  if (tree.truncated) warnings.push('GitHub marked the repository tree as truncated; this result covers only entries returned by the API.')
-  if (validEntries.length > BUDGETS.maxTreeEntries) warnings.push(`The tree contains more than ${BUDGETS.maxTreeEntries.toLocaleString()} eligible entries; later entries were not inspected.`)
+  if (tree.truncated) warnings.push('GitHub returned only part of this repository, so some files are missing.')
+  if (validEntries.length > BUDGETS.maxTreeEntries) warnings.push(`Only the first ${BUDGETS.maxTreeEntries.toLocaleString('en')} entries in this repository were checked.`)
 
   const sourcePlan: GitHubTreeEntry[] = []
   const skippedTooLarge = new Set<string>()
@@ -68,8 +70,8 @@ export async function analyzeRepository(identity: RepositoryIdentity, github = n
     }
     plannedBytes += entry.size ?? 0
   }
-  if (sourceEntries.length > BUDGETS.maxAnalyzedFiles) warnings.push(`Only the first ${BUDGETS.maxAnalyzedFiles} source files by path were selected for parsing.`)
-  if (skippedTooLarge.size > 0) warnings.push(`${skippedTooLarge.size} source or manifest file(s) exceeded the per-file or total byte budget and were skipped.`)
+  if (sourceEntries.length > BUDGETS.maxAnalyzedFiles) warnings.push(`Only the first ${BUDGETS.maxAnalyzedFiles} source files were analyzed, in path order.`)
+  if (skippedTooLarge.size > 0) warnings.push(`${filesWere(skippedTooLarge.size)} skipped because of the size limits.`)
 
   const fetchEntries = [...sourcePlan, ...manifestEntries.filter((entry) => !skippedTooLarge.has(entry.path))]
   let actualSourceBytes = 0
@@ -99,7 +101,7 @@ export async function analyzeRepository(identity: RepositoryIdentity, github = n
   const failedFetches = fetched.filter((item) => item.error !== undefined)
   if (failedFetches.length > 0) {
     partial = true
-    warnings.push(`${failedFetches.length} selected source or manifest file(s) could not be retrieved.`)
+    warnings.push(`${filesWere(failedFetches.length)} skipped because GitHub did not return them.`)
   }
   const parsedFiles: ParsedFile[] = []
   for (const entry of sourcePlan) {
@@ -110,7 +112,7 @@ export async function analyzeRepository(identity: RepositoryIdentity, github = n
     if (!adapter || !language) continue
     const parsed = adapter.parse(entry.path, source, language)
     parsedFiles.push({ entry, source, language, imports: parsed.imports, exports: parsed.exports, malformed: parsed.malformed })
-    if (parsed.malformed) { partial = true; warnings.push(`Some syntax in ${entry.path} could not be parsed completely; extracted declarations are best-effort.`) }
+    if (parsed.malformed) { partial = true; warnings.push(`Some code in ${entry.path} could not be read, so its imports and exports may be incomplete.`) }
   }
 
   const manifestData = parseManifests(manifestEntries, byPath)
@@ -119,7 +121,7 @@ export async function analyzeRepository(identity: RepositoryIdentity, github = n
   const graph = createGraph(identity.repository, parsedFiles, manifestData.tsConfigPaths, manifestData.tsConfigBase, manifestData.packages)
   assertBeforeDeadline(deadline)
   partial ||= graph.partial
-  if (graph.partial && !warnings.includes('Some relationships were omitted to keep the graph within its size budget.')) warnings.push('Some relationships were omitted to keep the graph within its size budget.')
+  if (graph.partial && !warnings.includes('Some imports were left out because the map reached its size limit.')) warnings.push('Some imports were left out because the map reached its size limit.')
 
   const fileRows = candidateEntries.map((entry) => ({
     path: entry.path,
@@ -159,7 +161,7 @@ export async function analyzeRepository(identity: RepositoryIdentity, github = n
   const output = AnalysisResultSchema.parse(result)
   if (Buffer.byteLength(JSON.stringify(output)) > BUDGETS.maxAnalysisResponseBytes) {
     output.partial = true
-    output.warnings = [...new Set([...output.warnings, 'The response was trimmed to stay within the serverless payload budget.'])].slice(0, 100)
+    output.warnings = [...new Set([...output.warnings, 'Some results were left out because the full analysis is too large to send.'])].slice(0, 100)
     const analyzed = output.files.filter((file) => file.analyzed)
     const additional = output.files.filter((file) => !file.analyzed).slice(0, 100)
     output.files = [...analyzed, ...additional]
@@ -175,7 +177,7 @@ export async function analyzeRepository(identity: RepositoryIdentity, github = n
     output.counts.externalDependencies = output.nodes.filter((node) => node.type === 'package' && node.packageKind === 'npm').length
     output.counts.unresolvedDependencies = output.edges.filter((edge) => edge.status === 'unresolved').length
   }
-  if (Buffer.byteLength(JSON.stringify(output)) > BUDGETS.maxAnalysisResponseBytes) throw new SafeError('TOO_LARGE', 'The analyzed graph is too large to return safely. Try a smaller repository.', 413)
+  if (Buffer.byteLength(JSON.stringify(output)) > BUDGETS.maxAnalysisResponseBytes) throw new SafeError('TOO_LARGE', 'This repository is too large to map. Try a smaller one.', 413)
   return AnalysisResultSchema.parse(output)
 }
 
@@ -316,7 +318,7 @@ function createGraph(repositoryName: string, parsedFiles: ParsedFile[], aliases:
         else {
           const label = reference.specifier
           unresolvedImports.add(label)
-          pendingImports.push({ source: `file:${file.entry.path}`, target: `unresolved:${label}`, type: 'imports', status: 'unresolved', resolutionNote: 'No analyzed source file matched this relative or configured alias import.', evidence })
+          pendingImports.push({ source: `file:${file.entry.path}`, target: `unresolved:${label}`, type: 'imports', status: 'unresolved', resolutionNote: 'No analyzed file matches this path.', evidence })
         }
         continue
       }
@@ -324,7 +326,7 @@ function createGraph(repositoryName: string, parsedFiles: ParsedFile[], aliases:
       if (!packageName) {
         const label = reference.specifier || '(empty specifier)'
         unresolvedImports.add(label)
-        pendingImports.push({ source: `file:${file.entry.path}`, target: `unresolved:${label}`, type: 'imports', status: 'unresolved', resolutionNote: 'The module specifier could not be classified.', evidence })
+        pendingImports.push({ source: `file:${file.entry.path}`, target: `unresolved:${label}`, type: 'imports', status: 'unresolved', resolutionNote: 'This import could not be read.', evidence })
         continue
       }
       if (BUILTINS.has(packageName) || BUILTINS.has(`node:${packageName}`)) {
@@ -335,7 +337,7 @@ function createGraph(repositoryName: string, parsedFiles: ParsedFile[], aliases:
         pendingImports.push({ source: `file:${file.entry.path}`, target: `package:npm:${packageName}`, type: 'references-package', status: 'verified', evidence })
       } else {
         unresolvedImports.add(reference.specifier)
-        pendingImports.push({ source: `file:${file.entry.path}`, target: `unresolved:${reference.specifier}`, type: 'imports', status: 'unresolved', resolutionNote: 'No analyzed package manifest declares this bare module specifier.', evidence })
+        pendingImports.push({ source: `file:${file.entry.path}`, target: `unresolved:${reference.specifier}`, type: 'imports', status: 'unresolved', resolutionNote: 'No package.json declares this package.', evidence })
       }
     }
   }
@@ -415,7 +417,7 @@ function isManifest(entry: GitHubTreeEntry): boolean { return RELEVANT_MANIFESTS
 function isCandidate(entry: GitHubTreeEntry): boolean { return isSource(entry) || isManifest(entry) }
 
 function assertBeforeDeadline(deadline: number): void {
-  if (Date.now() > deadline) throw new SafeError('GITHUB_UNAVAILABLE', 'Analysis reached its time limit. Retry with a smaller repository.', 504)
+  if (Date.now() > deadline) throw new SafeError('GITHUB_UNAVAILABLE', 'The analysis ran out of time. Try a smaller repository.', 504)
 }
 
 function decodeBase64(content: string): string {

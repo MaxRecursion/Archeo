@@ -68,7 +68,7 @@ export class GitHubClient {
     if (url.origin !== API_ORIGIN) throw new SafeError('GITHUB_UNAVAILABLE', 'GitHub API request was rejected.', 502)
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const remaining = this.deadline - Date.now()
-      if (remaining <= 0) throw new SafeError('GITHUB_UNAVAILABLE', 'Analysis reached its time limit. Retry with a smaller repository.', 504)
+      if (remaining <= 0) throw new SafeError('GITHUB_UNAVAILABLE', 'The analysis ran out of time. Try a smaller repository.', 504)
       const controller = new AbortController()
       const timer = setTimeout(() => controller.abort(), Math.min(BUDGETS.maxGitHubRequestMs, remaining))
       try {
@@ -93,11 +93,11 @@ export class GitHubClient {
             const retryAfterSeconds = retryDelaySeconds(retryAfterHeader, response.headers.get('x-ratelimit-reset'))
             const retryAt = new Date(Date.now() + retryAfterSeconds * 1_000).toUTCString()
             const message = process.env.GITHUB_TOKEN
-              ? `GitHub’s API quota for this app has been reached. Try again after ${retryAt}.`
-              : `GitHub’s anonymous API quota is shared by everyone using this app and is currently exhausted. Try again after ${retryAt}. The app owner can restore capacity by adding a server-side GITHUB_TOKEN to the Vercel project and redeploying.`
+              ? `GitHub’s request limit for this app has been reached. Try again after ${retryAt}.`
+              : `GitHub’s request limit, shared by everyone using this app, has been reached. Try again after ${retryAt}.`
             throw new SafeError('RATE_LIMITED', message, 429, retryAfterSeconds)
           }
-          if (response.status === 403) throw new SafeError('GITHUB_UNAVAILABLE', 'GitHub refused this request. The repository may be unavailable to anonymous API access.', 502)
+          if (response.status === 403) throw new SafeError('GITHUB_UNAVAILABLE', 'GitHub refused this request. Check that the repository is public.', 502)
           if (response.status >= 500) throw new SafeError('GITHUB_UNAVAILABLE', 'GitHub is temporarily unavailable. Please try again shortly.', 502)
           throw new SafeError('GITHUB_UNAVAILABLE', 'GitHub rejected the repository request.', 502)
         }
@@ -142,7 +142,7 @@ async function readBounded(response: Response, maxBytes: number): Promise<string
   const declaredSize = Number(response.headers.get('content-length') || 0)
   if (declaredSize > maxBytes) {
     await response.body.cancel()
-    throw new SafeError('TOO_LARGE', 'GitHub returned a response larger than this analysis can safely process.', 413)
+    throw new SafeError('TOO_LARGE', 'This repository is too large to analyze. Try a smaller one.', 413)
   }
   const reader = response.body.getReader()
   const chunks: Uint8Array[] = []
@@ -154,7 +154,7 @@ async function readBounded(response: Response, maxBytes: number): Promise<string
       size += value.byteLength
       if (size > maxBytes) {
         await reader.cancel()
-        throw new SafeError('TOO_LARGE', 'GitHub returned a response larger than this analysis can safely process.', 413)
+        throw new SafeError('TOO_LARGE', 'This repository is too large to analyze. Try a smaller one.', 413)
       }
       chunks.push(value)
     }

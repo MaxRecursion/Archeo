@@ -1,6 +1,6 @@
 # Codebase Archaeologist
 
-**Understand any codebase. See how everything connects.**
+**Map any JavaScript or TypeScript codebase.**
 
 Codebase Archaeologist reads a public GitHub repository at a pinned commit and turns supported JavaScript and TypeScript imports into an interactive, source-backed architecture map. Phase 1 is deterministic: imports are parsed from source, directory structure comes from repository paths, and unresolved imports remain explicit.
 
@@ -12,10 +12,11 @@ Application: [archeo-sigma.vercel.app](https://archeo-sigma.vercel.app). Portfol
 
 - Analyze a public GitHub repository by URL or `owner/repository` and branch.
 - Resolve the branch once, then read the Git tree and blobs at its commit SHA.
-- View project, module, file, npm package, Node built-in, and unresolved import nodes.
-- Inspect static imports, re-exports, literal dynamic imports, CommonJS `require`, exported symbols, and evidence locations.
-- Search the repository and graph, filter node kinds, collapse side panels, and switch between overview and file detail.
-- Browse source and manifests at the pinned commit, export the visible graph as SVG, and clear page state.
+- See which folders or files import each other, with npm packages, Node built-ins and unresolved imports shown on request.
+- Select anything on the map to list what it imports, what imports it and what it exports. Every import opens the source at its line. Static imports, re-exports, literal dynamic imports and CommonJS `require` are covered.
+- Search files and the map, collapse the side panels, and switch the map between folders and files.
+- Refresh or share the link to return to the same repository, branch, view, filters and selection.
+- Browse source and manifests at the pinned commit, and export the visible map as SVG.
 - Run the sample repository through the same API and analyzer as user input.
 - Switch between light and dark mode; the initial appearance follows your device, and an explicit selection is saved across visits.
 
@@ -23,14 +24,14 @@ Application: [archeo-sigma.vercel.app](https://archeo-sigma.vercel.app). Portfol
 
 - Open **Change impact** in the workspace and enter a base and head branch or commit from the same public repository.
 - The server checks public visibility, pins both refs and collects up to 60 eligible filename/status/line-count records, excluding generated artifacts, lockfiles and credential files.
-- **Choice** classifies the change into eight documented categories, including `other_or_unclear`.
-- **Score** estimates potential impact as a continuous probability-weighted position on a five-level 0–4 rubric. It is not a severity percentage.
-- **Noul** returns the probability that human review is warranted. It has no separate confidence field. Choice and Score confidence are shown separately from their distributions.
+- **Type of change** (Laya's Choice) classifies the change into eight documented categories, including `other_or_unclear`.
+- **Impact** (Score) estimates potential impact as a continuous probability-weighted position on a five-level 0–4 rubric. It is not a severity percentage.
+- **Likelihood of needing review** (Noul) has no separate confidence field. For live results, the concentration of the other two is shown under **How the scores break down**.
 - All three independent questions share one native Laya HTTP request. Ordinary TypeScript applies the review policy, validates responses and retains deterministic evidence if Laya fails.
 - The free demo uses the same evidence and UI with explicitly simulated decisions. Its figures are not live Laya probabilities or evaluation results.
 - Laya receives public metadata only. It does not read the repository, build the graph, run tests, detect vulnerabilities or generate explanatory prose. The comparison does not currently use semantic diffs or compute transitive dependency impact.
 
-For a reproducible comparison, analyze `MaxRecursion/Archeo` on `main`, then compare base `d91b9dec67bf929886225329c548c8104c5de3bd` with head `c79a70d7c4eae5800326dadb3459f0cf30574e85`. These are public pre-integration commits. Comparing `main` with its current commit gives an empty result; choose an earlier base to see changed files.
+For a reproducible comparison, analyze `MaxRecursion/Archeo` on `main`, then compare base `d91b9dec67bf929886225329c548c8104c5de3bd` with head `c79a70d7c4eae5800326dadb3459f0cf30574e85`. These are public pre-integration commits. Comparing a branch with itself gives an empty result.
 
 ### Supported inputs and limits
 
@@ -70,7 +71,7 @@ npm run test:e2e
 npm run evaluate
 ```
 
-`npm run test:e2e` builds the production assets and runs Playwright against Vite Preview. The UI tests stub HTTP responses; analyzer integration tests mock GitHub and do not depend on live GitHub availability. To try the real sample, click **sindresorhus/is** on the landing page.
+`npm run test:e2e` builds the production assets and runs Playwright against Vite Preview. The UI tests stub HTTP responses; analyzer integration tests mock GitHub and do not depend on live GitHub availability. To try the real sample, click **Try sindresorhus/is** on the home page.
 
 ## Laya setup and environment
 
@@ -86,7 +87,7 @@ npm run laya:serve
 
 The first model start downloads the public Apache-2.0 typed-decisions checkpoint. Leave that terminal running. In a second terminal, create or edit ignored `.env.local` using `.env.example`, set a private `CHANGE_IMPACT_ACCESS_TOKEN` of at least 32 characters, then run `npm run dev`. Live requests need that operator password and explicit metadata-sharing consent. `LAYA_BASE_URL` defaults to loopback locally, `LAYA_MODEL` to `typed-decisions`. `GITHUB_TOKEN` is optional for higher public GitHub API quota. `LAYA_API_KEY` is optional for loopback inference and required for a remote model server. No `VITE_*` secret variables are used.
 
-Run `npm run test:live` against the running model process for a real synthetic smoke test. Normal CI uses mocked HTTP and skips this test. The UI labels local/remote real inference **LIVE LAYA · SELF-HOSTED** and simulated outputs **DEMO**. Concentration is normalized entropy, not a probability of correctness. All live assessments conservatively recommend human review until domain evaluation/calibration is complete.
+Run `npm run test:live` against the running model process for a real synthetic smoke test. Normal CI uses mocked HTTP and skips this test. The UI marks simulated results **Simulated assessment**. Results from a real model have no such mark. Concentration is normalized entropy, not a probability of correctness. All live assessments conservatively recommend human review until domain evaluation/calibration is complete.
 
 The model receives at most the first 12 eligible files, with a 4,096-token request budget and 512-token option budget. Server truncation is surfaced as incomplete evidence. See [full setup](docs/setup-keys.md) and [adapter details](docs/laya-integration.md).
 
@@ -100,7 +101,7 @@ The app is available at [archeo.maxrecursion.dev](https://archeo.maxrecursion.de
 
 ## Security and privacy
 
-The server accepts repository identity fields, never arbitrary URLs. GitHub API requests use a fixed origin. Branches are pinned to commit SHAs, source paths are checked against the commit tree, repository code is never executed, and analysis remains in page memory. Clear or reload to discard it. See [docs/SECURITY.md](docs/SECURITY.md).
+The server accepts repository identity fields, never arbitrary URLs. GitHub API requests use a fixed origin. Branches are pinned to commit SHAs, source paths are checked against the commit tree, repository code is never executed, and analysis remains in page memory. The page URL holds the repository, branch, view, selection and compared refs, never a token, so a reload runs the analysis again. See [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Development status
 

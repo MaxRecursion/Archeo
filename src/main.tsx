@@ -6,10 +6,10 @@ import { readInitialTheme } from './features/theme/initialTheme'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/space-grotesk'
 import '@fontsource-variable/jetbrains-mono'
-import './styles/globals.css'
 import '@xyflow/react/dist/style.css'
+import './styles/globals.css'
+import './styles/home.css'
 import './styles/workspace.css'
-import './styles/themes.css'
 
 const initialTheme = readInitialTheme()
 

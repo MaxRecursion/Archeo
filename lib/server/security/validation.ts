@@ -36,7 +36,7 @@ export function parseRepository(value: string): { owner: string; repository: str
 export function validateBranch(value: string): string {
   const branch = value.trim()
   const invalid = branch.length === 0 || branch.length > 200 || !/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(branch) || branch.includes('..') || branch.includes('@{') || branch.includes('//') || branch.endsWith('/') || branch.endsWith('.') || branch.split('/').some((part) => part.startsWith('.') || part.endsWith('.lock'))
-  if (invalid) throw new SafeError('INVALID_INPUT', 'Enter a valid Git branch name.', 400)
+  if (invalid) throw new SafeError('INVALID_INPUT', 'Enter a valid branch name.', 400)
   return branch
 }
 
@@ -72,5 +72,5 @@ export async function readJsonBody(request: Request, maxBytes = BUDGETS.maxReque
 }
 
 function invalidRepository(): SafeError {
-  return new SafeError('INVALID_INPUT', 'Enter a public GitHub repository URL or owner/repository identifier.', 400)
+  return new SafeError('INVALID_INPUT', 'Enter a public GitHub repository URL or owner/repository.', 400)
 }

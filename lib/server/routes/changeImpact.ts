@@ -33,7 +33,7 @@ export async function handleChangeImpact(request: Request): Promise<Response> {
   const started = performance.now()
   try {
     const parsed = InputSchema.safeParse(await readJsonBody(request))
-    if (!parsed.success) throw new SafeError('INVALID_INPUT', 'Enter a public repository, base ref, head ref and supported mode.', 400)
+    if (!parsed.success) throw new SafeError('INVALID_INPUT', 'Enter a base and a head branch or commit.', 400)
     const input = parsed.data
     parseRepository(input.repository)
     validateBranch(input.baseRef)
@@ -42,7 +42,7 @@ export async function handleChangeImpact(request: Request): Promise<Response> {
     if (input.mode === 'live') {
       actor = authorizeLive(request)
       layaConfiguration()
-      if (!input.consent) throw new SafeError('FORBIDDEN', 'Consent is required before sending public change metadata to Laya.', 403)
+      if (!input.consent) throw new SafeError('FORBIDDEN', 'Agree to send the comparison to Laya before using the live model.', 403)
     }
     const facts = ChangeFactsSchema.parse(await collectChangeFacts(input.repository, input.baseRef, input.headRef))
     let mode: ImpactResponse['mode'] = input.mode
@@ -70,14 +70,14 @@ export async function handleChangeImpact(request: Request): Promise<Response> {
         }
       } catch (cause) {
         mode = 'unavailable'
-        const safe = cause instanceof LayaError ? cause : new LayaError('LAYA_UNAVAILABLE', 'The Laya assessment is unavailable. Deterministic evidence remains available.', 502)
+        const safe = cause instanceof LayaError ? cause : new LayaError('LAYA_UNAVAILABLE', 'The Laya server is unavailable. Try again shortly.', 502)
         error = { code: safe.code, message: safe.message }
         retryAfter = safe.retryAfterSeconds
         // Bounded operational diagnostics; no repository identity, state, tokens or upstream messages.
         console.warn(JSON.stringify({ event: 'change_impact_unavailable', code: safe.code, status: safe.status }))
       }
     }
-    if (decision?.evidenceTruncated) { facts.partial = true; facts.warnings.push('Laya used a reduced or truncated input (at most the first 12 files). Inspect the complete change independently.') }
+    if (decision?.evidenceTruncated) { facts.partial = true; facts.warnings.push('Laya assessed only part of this change, at most the first 12 files.') }
     const result = ImpactResponseSchema.parse({ facts, mode, decision, policy: applyChangeImpactPolicy(facts, decision), ...(error ? { error } : {}), cached, latencyMs: Math.round(performance.now() - started) })
     return Response.json(result, { headers: { 'cache-control': 'no-store', ...(error?.code === 'LAYA_RATE_LIMITED' ? { 'retry-after': String(retryAfter ?? 60) } : {}) } })
   } catch (error) {
@@ -89,18 +89,18 @@ export async function handleChangeImpact(request: Request): Promise<Response> {
 
 function authorizeLive(request: Request): string {
   const expected = process.env.CHANGE_IMPACT_ACCESS_TOKEN
-  if (!expected || expected.length < 32) throw new SafeError('SERVICE_UNAVAILABLE', 'Live analysis is disabled. The app owner must configure server credentials and an operator access token.', 503)
+  if (!expected || expected.length < 32) throw new SafeError('SERVICE_UNAVAILABLE', 'The live Laya model is not set up on this server.', 503)
   const origin = request.headers.get('origin')
   if (origin && origin !== new URL(request.url).origin) throw new SafeError('FORBIDDEN', 'Cross-origin live analysis is not allowed.', 403)
   const supplied = request.headers.get('authorization')
-  if (!supplied?.startsWith('Bearer ')) throw new SafeError('UNAUTHORIZED', 'An operator access token is required for live analysis.', 401)
+  if (!supplied?.startsWith('Bearer ')) throw new SafeError('UNAUTHORIZED', 'Enter an access token to use the live Laya model.', 401)
   const digest = (value: string) => createHash('sha256').update(value).digest()
-  if (!timingSafeEqual(digest(supplied.slice(7)), digest(expected))) throw new SafeError('FORBIDDEN', 'The operator access token is invalid.', 403)
+  if (!timingSafeEqual(digest(supplied.slice(7)), digest(expected))) throw new SafeError('FORBIDDEN', 'That access token is not valid.', 403)
   return digest(expected).toString('hex')
 }
 
 function enforceLiveLimit() {
   if (Date.now() - liveWindow.start >= 60_000) liveWindow = { start: Date.now(), count: 0 }
-  if (liveWindow.count >= 10) throw new LayaError('LAYA_RATE_LIMITED', 'This server instance has reached its live analysis limit. Retry in a minute.', 429, 60)
+  if (liveWindow.count >= 10) throw new LayaError('LAYA_RATE_LIMITED', 'The live Laya model has reached its request limit. Try again in a minute.', 429, 60)
   liveWindow.count += 1
 }

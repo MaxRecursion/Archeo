@@ -8,11 +8,11 @@ export const MAX_CHANGED_FILES = 60
 const EXCLUDED = /(^|\/)(node_modules|dist|build|coverage|vendor|\.git)(\/|$)|(^|\/)(\.env(?:\..*)?|[^/]*\.(?:pem|key|p12|pfx))$|(?:package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$|\.min\.[cm]?js$|\.map$/i
 
 export function normalizeComparison(raw: Record<string, unknown>, identity: { owner: string; repository: string }, baseRef: string, headRef: string, baseSha: string, headSha: string): ChangeFacts {
-  if (!Array.isArray(raw.files) || typeof raw.status !== 'string') throw new SafeError('GITHUB_UNAVAILABLE', 'GitHub returned incomplete comparison metadata.', 502)
-  const warnings = ['Filename signals are heuristics, not source-level findings. Dependencies and runtime behavior are not evaluated by this comparison.']
+  if (!Array.isArray(raw.files) || typeof raw.status !== 'string') throw new SafeError('GITHUB_UNAVAILABLE', 'GitHub returned an incomplete comparison. Try again shortly.', 502)
+  const warnings = ['Flags come from file paths only. File contents, dependencies and runtime behavior are not checked.']
   let partial = raw.files.length >= 300 || raw.files.length > MAX_CHANGED_FILES || raw.status === 'diverged' || raw.status === 'behind'
-  if (raw.files.length >= 300) warnings.push('GitHub comparison results may be truncated at 300 files; totalChangedFiles is a lower bound.')
-  if (raw.status === 'diverged' || raw.status === 'behind') warnings.push('GitHub compares from the merge base; the selected refs are not a simple forward change.')
+  if (raw.files.length >= 300) warnings.push('GitHub lists at most 300 changed files, so there may be more.')
+  if (raw.status === 'diverged' || raw.status === 'behind') warnings.push('The base has commits that the head does not, so GitHub compares the head with their common ancestor.')
   const files: ChangeFacts['files'] = []
   for (const row of raw.files as unknown[]) {
     if (!row || typeof row !== 'object') { partial = true; continue }
@@ -31,8 +31,10 @@ export function normalizeComparison(raw: Record<string, unknown>, identity: { ow
     files.push({ path, status: file.status, additions: file.additions as number, deletions: file.deletions as number, signals: [...new Set(signals)] })
   }
   files.sort((a, b) => a.path.localeCompare(b.path))
-  if (partial) warnings.push('Evidence is incomplete: excluded, renamed, invalid or excess files and/or a non-forward comparison. Human review is required.')
-  if (files.length === 0) warnings.push(raw.files.length ? 'No eligible files remain after filtering.' : 'The comparison contains no changed files.')
+  const omitted = raw.files.length - files.length
+  if (omitted > 0) warnings.push(`${omitted} changed ${omitted === 1 ? 'file is' : 'files are'} not listed. Lockfiles, build output, secrets and anything past the first ${MAX_CHANGED_FILES} files are left out.`)
+  if (files.some((file) => file.status === 'renamed')) warnings.push('Some files were renamed, so check their earlier paths too.')
+  if (raw.files.length === 0) warnings.push('There are no changed files between these versions.')
   return { repository: { owner: identity.owner, name: identity.repository }, baseRef, headRef, baseSha, headSha, files, totalChangedFiles: raw.files.length, partial, warnings }
 }
 

@@ -17,7 +17,7 @@ The browser never supplies a fetch URL to the server. Server GitHub requests use
 ## Code boundaries
 
 - `src/lib/validation` and `src/lib/graph`: browser-safe shared contracts and graph transformations.
-- `src/features/analysis`: request lifecycle state and selection context.
+- `src/features/analysis`: finished analyses in page memory, and the workspace state kept in the URL.
 - `src/components`: repository controls, explorer, graph, and evidence views.
 - `lib/server/github`: fixed-origin GitHub access, timeout handling, and bounded concurrency.
 - `lib/server/analysis`: language adapter and normalized graph construction, independent of HTTP/UI.

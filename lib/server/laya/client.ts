@@ -8,7 +8,7 @@ export class LayaError extends Error {
 export interface LayaOptions { apiKey?: string; model?: string; baseURL?: string; fetch?: typeof fetch; timeoutMs?: number }
 export function layaConfiguration(options: LayaOptions = {}) {
   const configured = options.baseURL ?? process.env.LAYA_BASE_URL
-  if (!configured && process.env.VERCEL) throw new LayaError('LAYA_UNAVAILABLE', 'Configure a reachable LAYA_BASE_URL to enable self-hosted inference.', 503)
+  if (!configured && process.env.VERCEL) throw new LayaError('LAYA_UNAVAILABLE', 'The live Laya model is not set up on this server.', 503)
   let url: URL
   try { url = new URL(configured || 'http://127.0.0.1:8000') } catch { throw new LayaError('LAYA_INVALID_REQUEST', 'Invalid Laya server configuration.', 503) }
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
@@ -23,7 +23,7 @@ export async function askLaya(input: ChangeFacts, options: LayaOptions = {}): Pr
   const facts = ChangeFactsSchema.parse(input)
   const { url, model, apiKey } = layaConfiguration(options)
   const state = { files: facts.files.slice(0, 12), totalChangedFiles: facts.totalChangedFiles, partial: facts.partial || facts.files.length > 12 }
-  if (new TextEncoder().encode(JSON.stringify(state)).byteLength > 16 * 1024) throw new LayaError('LAYA_INVALID_REQUEST', 'The bounded evidence exceeds the Laya input limit.', 413)
+  if (new TextEncoder().encode(JSON.stringify(state)).byteLength > 16 * 1024) throw new LayaError('LAYA_INVALID_REQUEST', 'This comparison is too large for the Laya model. Choose a smaller one.', 413)
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? (process.env.VERCEL ? 12_000 : 120_000))
   try {
@@ -34,10 +34,10 @@ export async function askLaya(input: ChangeFacts, options: LayaOptions = {}): Pr
     })
     if (!response.ok) {
       await response.body?.cancel()
-      if (response.status === 401 || response.status === 403) throw new LayaError('LAYA_AUTHENTICATION', 'The Laya server rejected its configured service credentials.', 502)
-      if (response.status === 429 || response.status === 503) throw new LayaError('LAYA_RATE_LIMITED', 'The Laya server is busy. Retry later.', 429, 60)
-      if (response.status === 400 || response.status === 422) throw new LayaError('LAYA_INVALID_REQUEST', 'The Laya server rejected the bounded request.', 502)
-      throw new LayaError('LAYA_UNAVAILABLE', 'The Laya server is unavailable. Deterministic evidence remains available.', 502)
+      if (response.status === 401 || response.status === 403) throw new LayaError('LAYA_AUTHENTICATION', 'The Laya server rejected this server’s credentials.', 502)
+      if (response.status === 429 || response.status === 503) throw new LayaError('LAYA_RATE_LIMITED', 'The Laya server is busy. Try again in a minute.', 429, 60)
+      if (response.status === 400 || response.status === 422) throw new LayaError('LAYA_INVALID_REQUEST', 'The Laya server rejected this request.', 502)
+      throw new LayaError('LAYA_UNAVAILABLE', 'The Laya server is unavailable. Try again shortly.', 502)
     }
     if (!response.body) throw new LayaError('LAYA_INVALID_RESPONSE', 'The Laya server returned an empty response.', 502)
     const reader = response.body.getReader(); let size = 0; const chunks: Uint8Array[] = []
@@ -55,7 +55,7 @@ export async function askLaya(input: ChangeFacts, options: LayaOptions = {}): Pr
     return normalized.data
   } catch (error) {
     if (error instanceof LayaError) throw error
-    if (controller.signal.aborted) throw new LayaError('LAYA_TIMEOUT', 'The Laya server took too long to respond. Warm up its model and retry.', 504)
-    throw new LayaError('LAYA_UNAVAILABLE', 'Laya could not be reached. Start the configured model server and retry.', 502)
+    if (controller.signal.aborted) throw new LayaError('LAYA_TIMEOUT', 'The Laya server took too long to respond. Try again shortly.', 504)
+    throw new LayaError('LAYA_UNAVAILABLE', 'The Laya server could not be reached. Try again shortly.', 502)
   } finally { clearTimeout(timer) }
 }

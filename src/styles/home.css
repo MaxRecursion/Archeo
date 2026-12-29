@@ -1,0 +1,37 @@
+.home { display: flex; flex-direction: column; min-height: 100dvh; max-width: 1360px; margin: 0 auto; padding: 0 40px; }
+.home-header, .home-header > div { display: flex; align-items: center; gap: 8px; }
+.home-header { justify-content: space-between; height: 72px; }
+.home-header .button-ghost:last-child { margin-right: -12px; }
+.home-main { flex: 1; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: center; gap: 64px; padding: 24px 0 96px; }
+
+.home h1 { font-family: var(--font-heading); font-size: clamp(36px, 3.6vw, 52px); font-weight: 500; line-height: 1.1; letter-spacing: -.035em; text-wrap: balance; }
+.home h1 em { font-style: normal; background: linear-gradient(var(--accent), var(--accent)) 0 88% / 100% 24% no-repeat; }
+.home-summary { max-width: 44ch; margin: 16px 0 32px; color: var(--muted); }
+.home form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 16px 12px; }
+.home-repository { grid-column: 1 / -1; }
+.home form .ui-button { min-width: 168px; }
+.home-note, .home-error { margin-top: 16px; font-size: var(--size-control); }
+.home-note { color: var(--muted); }
+.home-error { padding: 12px; border-radius: var(--radius); color: var(--negative); background: var(--negative-soft); }
+
+.home-example > div { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.home-example svg { display: block; width: 100%; height: auto; }
+.home-example figcaption { margin-top: 8px; color: var(--muted); font-size: var(--size-small); }
+
+@media (max-width: 1100px) {
+  .home { padding: 0 32px; }
+  .home-main { gap: 40px; }
+}
+
+@media (max-width: 900px) {
+  .home-main { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 48px; padding: 32px 0 48px; }
+}
+
+@media (max-width: 600px) {
+  .home { padding: 0 16px; }
+  .home-header { height: 64px; }
+  .home-main { padding-top: 24px; }
+  .home form { grid-template-columns: minmax(0, 1fr); }
+  /* The labels are too small to read at this width. */
+  .home-example { display: none; }
+}

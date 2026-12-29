@@ -17,7 +17,7 @@ No Jev/TypeSafe account or API key is needed. Laya is an independent Apache-2.0 
 4. Create or edit ignored `.env.local` using `.env.example`. Preserve unrelated settings. Set `CHANGE_IMPACT_ACCESS_TOKEN` to a private random password of at least 32 characters. The app defaults to `LAYA_BASE_URL=http://127.0.0.1:8000` and `LAYA_MODEL=typed-decisions`. No Laya service key is required on loopback. An optional public-read GitHub token goes in `GITHUB_TOKEN` to raise quota.
 5. In a second terminal, run `npm run dev`. Analyze `developit/mitt`, branch `main`, then open Change impact.
 6. For a reproducible public example compare base `b240473b5707857ba2c6a8e6d707c28d1e39da49` with head `6b41670516ed8e8b738612f60491995470aa63b3`.
-7. Enable live Laya, enter the app operator password, and give consent to send public metadata to the configured Laya server. Run the assessment. **LIVE LAYA · SELF-HOSTED** means real inference; DEMO means deterministic simulation.
+7. Open **Change impact**, tick **Use the live Laya model**, enter the app operator password as the access token, and agree to send public metadata to the configured Laya server. Select **Assess change**. Simulated results are marked **Simulated assessment**; live results are not.
 8. Optionally run `npm run test:live` for a synthetic real-model transport smoke. `npm test` and ordinary CI never require the Python model to be running.
 
 The service script binds `127.0.0.1:8000`, preloads one checkpoint and reads the matching service key/device settings from `.env.local`. Avoid changing that port unless you also update `LAYA_BASE_URL`. The first inference may be slower during warm-up.
